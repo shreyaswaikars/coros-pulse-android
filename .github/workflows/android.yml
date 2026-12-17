@@ -23,11 +23,50 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+
       - name: Build debug APK
         run: gradle assembleDebug
-      - name: Upload APK
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: COROS-Pulse-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Validate release signing secrets
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.COROS_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.COROS_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.COROS_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.COROS_RELEASE_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || (echo "Missing COROS_RELEASE_KEYSTORE_BASE64" && exit 1)
+          test -n "$STORE_PASSWORD" || (echo "Missing COROS_RELEASE_STORE_PASSWORD" && exit 1)
+          test -n "$KEY_ALIAS" || (echo "Missing COROS_RELEASE_KEY_ALIAS" && exit 1)
+          test -n "$KEY_PASSWORD" || (echo "Missing COROS_RELEASE_KEY_PASSWORD" && exit 1)
+
+      - name: Prepare release signing key
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.COROS_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/coros-pulse-release.jks"
+          test -s "$RUNNER_TEMP/coros-pulse-release.jks"
+
+      - name: Build signed release APK
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          COROS_RELEASE_STORE_FILE: ${{ runner.temp }}/coros-pulse-release.jks
+          COROS_RELEASE_STORE_PASSWORD: ${{ secrets.COROS_RELEASE_STORE_PASSWORD }}
+          COROS_RELEASE_KEY_ALIAS: ${{ secrets.COROS_RELEASE_KEY_ALIAS }}
+          COROS_RELEASE_KEY_PASSWORD: ${{ secrets.COROS_RELEASE_KEY_PASSWORD }}
+        run: gradle assembleRelease
+
+      - name: Upload signed release APK
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: COROS-Pulse-release-signed
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
