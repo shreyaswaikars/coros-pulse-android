@@ -61,12 +61,14 @@ jobs:
           COROS_RELEASE_STORE_PASSWORD: ${{ secrets.COROS_RELEASE_STORE_PASSWORD }}
           COROS_RELEASE_KEY_ALIAS: ${{ secrets.COROS_RELEASE_KEY_ALIAS }}
           COROS_RELEASE_KEY_PASSWORD: ${{ secrets.COROS_RELEASE_KEY_PASSWORD }}
-        run: gradle assembleRelease
+        run: gradle assembleRelease bundleRelease
 
       - name: Upload signed release APK
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: COROS-Pulse-release-signed
-          path: app/build/outputs/apk/release/app-release.apk
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
